@@ -6,25 +6,15 @@ from strategies.base import Strategy
 
 
 class Anticor(Strategy):
-    # Anticorrelation (Borodin, El-Yaniv & Gogan, 2004), book Sec. 5.2.
-    # Compares two adjacent windows of size w on log price relatives (LX1:
-    # the w periods before the most recent w; LX2: the most recent w) via
-    # their cross-correlation matrix Mcor. When asset i outperformed asset
-    # j in LX2 and they're positively cross-correlated, Anticor claims a
-    # transfer from i to j sized by Mcor(i,j) minus i and j's own negative
-    # autocorrelation, normalized so the claims from any one asset never
-    # exceed its current weight -- this keeps b on the simplex without a
-    # separate projection step. w is not stated by the book itself
-    # (unlike PAMR/OLMAR's cited defaults); 5 is the untuned starting
-    # value, and walk_forward.py re-selects it each year from past data
-    # only.
     def __init__(self, n_assets: int, w: int = 5):
         super().__init__(n_assets)
+        # the book gives no value for w
         self._w = w
 
     def update(self, history: np.ndarray) -> np.ndarray:
         b = self.initial_portfolio()
         n = len(history)
+        # the first transfer needs two full windows
         for t in range(2 * self._w, n + 1):
             window1 = history[t - 2 * self._w : t - self._w]
             window2 = history[t - self._w : t]
@@ -41,14 +31,17 @@ class Anticor(Strategy):
 
         mcov = (lx1 - mu1).T @ (lx2 - mu2) / (self._w - 1)
         denom = np.outer(sigma1, sigma2)
+        # mcor(i, j) is the correlation between i in the old window and j in the recent one
         mcor = np.divide(mcov, denom, out=np.zeros_like(mcov), where=denom != 0)
 
         neg_auto = np.maximum(0.0, -np.diag(mcor))
         claim = mcor + neg_auto[:, None] + neg_auto[None, :]
+        # only from an asset that did better recently to one that tends to copy it
         active = (mu2[:, None] >= mu2[None, :]) & (mcor > 0)
         np.fill_diagonal(active, False)
         claim = np.where(active, claim, 0.0)
 
+        # each asset splits its weight among its claims, so b still adds up to one
         row_sums = claim.sum(axis=1)
         transfer = np.divide(
             claim * b[:, None], row_sums[:, None], out=np.zeros_like(claim), where=row_sums[:, None] != 0

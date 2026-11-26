@@ -7,19 +7,9 @@ from strategies.simplex import project_to_simplex
 
 
 class OLMAR(Strategy):
-    # Online Moving Average Reversion (Li & Hoi, 2012), book Ch.11, the
-    # simple-moving-average variant (MAR-1). x_hat predicts the next price
-    # relative from a window of w trailing relatives (book Eq. 11.1):
-    # x_hat = (1/w) * (1 + 1/x_t + 1/(x_t*x_{t-1}) + ... ), reusing only
-    # price relatives since that's what `history` gives us, not raw
-    # prices. b_{t+1} is then a passive-aggressive step toward eps on the
-    # predicted relative (book Prop. 11.1), projected onto the simplex.
-    # w=5, eps=10 are the book's own real-market reference settings (Sec.
-    # 13.3.4, Figs. 13.9-13.10: "fixed w=5" while varying eps, "fixed
-    # eps=10" while varying w/alpha) -- not Table 11.2's eps=2, which is
-    # illustrative for that section's small two-asset toy markets only.
     def __init__(self, n_assets: int, eps: float = 10.0, w: int = 5):
         super().__init__(n_assets)
+        # eps selected is much higher than any predicted return for a single day, so OLMAR updates every day
         self._eps = eps
         self._w = w
 
@@ -29,7 +19,9 @@ class OLMAR(Strategy):
             x_hat = self._predict(history[: t + 1])
             x_bar = x_hat.mean()
             denom = np.sum((x_hat - x_bar) ** 2)
+            # how far the predicted return of b is below eps
             gap = self._eps - b @ x_hat
+            # step size, zero if b already reaches eps
             lam = max(0.0, gap / denom) if denom > 0 else 0.0
             b = project_to_simplex(b + lam * (x_hat - x_bar))
         return b
@@ -40,5 +32,6 @@ class OLMAR(Strategy):
         cumprod = np.ones(self.n_assets)
         for x in tail:
             cumprod = cumprod * x
+            # 1 / cumprod is the price k days ago divided by today's price
             x_hat += 1.0 / cumprod
         return x_hat / self._w

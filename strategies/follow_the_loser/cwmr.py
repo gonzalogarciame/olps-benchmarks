@@ -7,16 +7,6 @@ from strategies.simplex import project_to_simplex
 
 
 class CWMR(Strategy):
-    # Confidence Weighted Mean Reversion (Li, Hoi, Zhao & Gopalkrishnan,
-    # 2013), book Ch.10, the CWMR-Var variant (Prop. 10.1). b is modeled
-    # as N(mu, Sigma) with Sigma diagonal (sigma2, one variance per asset:
-    # lower variance = higher confidence in that mu_i). Each period solves
-    # a scalar Lagrange multiplier lam from a quadratic (book Eq. B.12,
-    # coefficients a/b/c below) trading off staying close to (mu, Sigma)
-    # against keeping Pr[mu.x_t <= eps] above confidence phi. phi = 1.64
-    # (~90% confidence, book: "does not affect performance much") and
-    # eps = 0.5 (book: "our empirical setting eps=0.5") are the book's
-    # own real-market defaults, Sec. 13.3.3.
     def __init__(self, n_assets: int, phi: float = 1.64, eps: float = 0.5):
         super().__init__(n_assets)
         self._phi = phi
@@ -24,13 +14,17 @@ class CWMR(Strategy):
 
     def update(self, history: np.ndarray) -> np.ndarray:
         mu = self.initial_portfolio()
+        # sigma2 is the diagonal of Sigma, one variance per asset
         sigma2 = np.full(self.n_assets, 1.0 / self.n_assets**2)
         for x_t in history:
+            # mean and variance of the portfolio return under the Gaussian over b
             m = mu @ x_t
             v = sigma2 @ x_t**2
             w = sigma2 @ x_t
+            # mean of x_t weighted by the variances
             x_bar = w / sigma2.sum()
 
+            # a, b, c are the coefficients of the quadratic equation for lam
             a = 2 * self._phi * v**2 - 2 * self._phi * x_bar * v * w
             b = 2 * self._phi * self._eps * v - 2 * self._phi * v * m + v - x_bar * w
             c = self._eps - m - self._phi * v
@@ -40,11 +34,13 @@ class CWMR(Strategy):
             sigma2 = 1.0 / (1.0 / sigma2 + 2 * lam * self._phi * x_t**2)
 
             mu = project_to_simplex(mu)
+            # keeps the variances adding up to 1/m, to avoid numerical problems
             sigma2 = sigma2 / (self.n_assets * sigma2.sum())
         return mu
 
     @staticmethod
     def _solve_lambda(a: float, b: float, c: float) -> float:
+        # no real root or a negative one means no update
         if a != 0:
             discriminant = b**2 - 4 * a * c
             if discriminant < 0:
