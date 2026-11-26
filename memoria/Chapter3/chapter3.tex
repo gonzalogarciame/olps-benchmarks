@@ -44,14 +44,14 @@ of UP is the average of the final wealth of all the CRPs. \textcite{cover91} pro
 the regret of UP is $O(m\log n)$, which grows very slowly with $n$, so UP is universal. \\
 
 The problem is that these integrals are very expensive to compute when there are many
-assets, because the work grows exponentially with $m$. Since that was the case the
+assets and many days, because the work grows exponentially with $m$. Since that was the case the
 integrals were simplified to sums. We choose $K=1000$ random portfolios $b^{(1)},\dots,b^{(K)}$ 
 once, all with the same probability (a Dirichlet distribution with all parameters equal to
 one), and use sums over them:
 \[
 b_{t+1}\approx\frac{\sum_{k=1}^{K}b^{(k)}\,S_t(b^{(k)})}{\sum_{k=1}^{K}S_t(b^{(k)})} .
 \]
-This simplification works badly when there are many assets and many days. UP is an average of our random 
+This simplification works badly when there are many assets. UP is an average of our random 
 portfolios, so it cannot be more concentrated than they are. If we split the money at random among a few 
 assets, some of them get a large share, so there are portfolios with a strong bet on one asset. If we 
 split it among many assets, the money is spread so thin that every asset gets a small share, and none 

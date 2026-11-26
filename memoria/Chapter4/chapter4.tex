@@ -1,0 +1,340 @@
+% !TEX root = ../main.tex
+\chapter{Follow the loser}
+
+The second principle of the book is called follow the loser \parencite[Ch.~5]{lihoi}. 
+As the name suggests it goes in the opposite direction of the follow the winner principle.
+Instead of giving more weight tothe assets that have done well, now the algorithms move wealth
+from the assets that went up to the ones that went down. The assumption behind them is called
+mean reversion and means that an asset that did better than the others recently is expected to 
+do worse next, and one that did worse is expected to recover. It is the idea of the contrarian
+investor, who sells the winners and buys the losers, and it has been studied in finance for a 
+long time \parencite{debondt85}.
+
+Here the goal is not to be close to the BCRP, so there is no regret bound to prove. The book 
+says that it is difficult to get one for Anticor and that the universality of PAMR is an open 
+question \parencite[Ch.~5 and~9]{lihoi}. These algorithms are justified by the mean reversion
+assumption and judged only by their results.
+
+\section{Anticorrelation}
+
+Anticorrelation (Anticor) was proposed by \textcite{borodin04}. It looks at two windows of
+$w$ days that follow each other. The older one goes from day $t-2w+1$ to $t-w$ and the recent
+one from day $t-w+1$ to $t$. For each window we take the logarithm of the price relatives,
+and call $y_1$ and $y_2$ the two matrices of size $w\times m$. The logarithm is used so that 
+rises and falls are treated equally. A price that doubles ($x=2$) and then halves ($x=1/2$) 
+ends where it started, but $2$ and$1/2$ are not at the same distance from $1$. Their 
+logarithms, $\log 2$ and $-\log 2$, are at the same distance from zero and cancel out.
+
+The algorithm measures how the old window relates to the recent one with the matrices
+\[
+M_{\mathrm{cov}}(i,j)=\frac{1}{w-1}\,(y_{1,i}-\bar y_{1,i})^\top (y_{2,j}-\bar y_{2,j}),
+\qquad
+M_{\mathrm{cor}}(i,j)=\frac{M_{\mathrm{cov}}(i,j)}{\sigma_1(i)\,\sigma_2(j)} ,
+\]
+where $y_{1,i}$ is the column of asset $i$ in the old window, $\bar y$ is the mean of a
+column and $\sigma_1(i)$, $\sigma_2(j)$ are the standard deviations of the columns. 
+$M_{\mathrm{cor}}(i,j)$ is the correlation between asset $i$ in the old window and asset 
+$j$ in the recent one. When $M_{\mathrm{cor}}(i,j)$ is positive, the days in which $i$ 
+was high are followed by days in which $j$ is high,so $j$ copies $i$ with a delay. 
+
+The diagonal $M_{\mathrm{cor}}(i,i)$ is the autocorrelation of asset $i$: it
+compares the asset with itself in the two windows. When it is negative, the
+days in which the asset was high in the old window tend to be low in the recent
+one, so the asset tends to reverse itself. A negative autocorrelation means that the
+asset has recently reversed its own moves, so it is more likely that its latest 
+rise or fall will be corrected, and the transfer is larger.
+
+
+
+Let $\mu_2(i)$ be the mean of the recent window for asset $i$, that is, how much it has
+gone up lately. Anticor claims a transfer from asset $i$ to asset $j$ when
+$\mu_2(i)>\mu_2(j)$ and $M_{\mathrm{cor}}(i,j)>0$. This follows the idea that $i$ has done better
+than $j$ recently, and $j$ tends to copy $i$, so $j$ should catch up and it is worth having
+more of it. The size of the claim is
+\[
+\mathrm{claim}_{i\to j}=M_{\mathrm{cor}}(i,j)+\max\{0,-M_{\mathrm{cor}}(i,i)\}+\max\{0,-M_{\mathrm{cor}}(j,j)\}.
+\]
+The last two terms are added only if $i$ or $j$ have a negative autocorrelation, 
+because then the asset has shown that it tends to reverse itself, which is the
+mean reversion idea. A claim is a score, so it has to be turned into a
+transfer of weight. Asset $i$ takes its current weight $b_{t,i}$ and divides it among
+the assets $j$ it has claims on, giving each one a share proportional to the claim. For example,
+if $i$ has two claims and one is three times larger than the other, the larger one
+receives three quarters of $b_{t,i}$ and the smaller one receives one quarter.
+The amount that goes from $i$ to $j$ is
+\[
+\mathrm{transfer}_{i\to j}=b_{t,i}\,\frac{\mathrm{claim}_{i\to j}}{\sum_{j'}\mathrm{claim}_{i\to j'}},
+\qquad
+b_{t+1,j}=b_{t,j}-\sum_{k}\mathrm{transfer}_{j\to k}+\sum_{i}\mathrm{transfer}_{i\to j}.
+\]
+The new weight of asset $j$ is what it had, minus what it sends to other assets, plus what
+it receives from them.
+
+Dividing by $\sum_{j'}\mathrm{claim}_{i\to j'}$ makes the shares of asset $i$ add up to one,
+so the transfers out of $i$ add up to exactly $b_{t,i}$. Therefore, an asset that has
+at least one claim does not keep any of its own weight: all of it is sent to other assets.
+Anticor can provoke big changes in the portfolio from one day to the next.
+
+The only parameter is the window $w$. The first transfer needs $2w$ days of
+history, and before that the portfolio is the uniform one. The original paper
+also combines several windows at the same time, while here Anticor uses one
+window at each moment, chosen each year as explained in
+Section~\ref{sec:ftl-implementation}. Anticor is a heuristic. Unlike PAMR, 
+it does not solve an optimization problem. It simply treats the correlations 
+between the two windows as a signal of which assets will rise, and moves weight 
+accordingly.
+
+\section{Passive aggressive mean reversion}
+
+Passive aggressive mean reversion (PAMR) was proposed by \textcite{li12pamr}. It takes the
+idea of passive aggressive learning \parencite{crammer06}, which was designed for
+classification. When the current model does not make a mistake on the new example, it is
+kept (passive). When it does, it is changed as little as possible to correct the mistake
+(aggressive). PAMR needs a definition of mistake for a portfolio, so the loss is defined as
+\[
+\ell_\varepsilon(b;x_t)=\max\{0,\ b\cdot x_t-\varepsilon\}.
+\]
+The loss is zero if the return that portfolio $b$ would have had on day $t$ is at most
+$\varepsilon$, and it grows with the return otherwise. A high return counts as a loss, because
+it is an algorithm of the chapter follow the loser. If $b$ did very well yesterday it is
+full of assets that went up, and those are expected to go down. The objective is a portfolio that
+has had a low return yesterday, because it is made of the assets that are expected to recover.
+
+The new portfolio is the closest one to the current portfolio that has no loss,
+\[
+b_{t+1}=\arg\min_{b\in\Delta_m}\ \tfrac12\|b-b_t\|^2
+\quad\text{subject to}\quad \ell_\varepsilon(b;x_t)=0 .
+\]
+If $b_t$ already has no loss, there is no update. If not, the problem
+has a direct solution that may not belong to the simplex so it needs a further projection
+\begin{equation}
+b_{t+1}=\Pi_{\Delta_m}\big(b_t-\tau_t\,(x_t-\bar x_t\mathbf{1})\big),
+\qquad
+\tau_t=\frac{\ell_\varepsilon(b_t;x_t)}{\|x_t-\bar x_t\mathbf{1}\|^2},
+\label{eq:pamr}
+\end{equation}
+where $\bar x_t$ is the mean of the entries of $x_t$ and $\Pi_{\Delta_m}$ is the projection
+onto the portfolios, that is, the closest valid portfolio. The vector $x_t-\bar x_t\mathbf{1}$
+says how much each asset did above or below the average of the market on day $t$. It is
+positive for the assets that went up more than the rest. The minus sign takes weight from
+those and gives it to the ones that went down. The entries of $x_t-\bar x_t\mathbf{1}$ add up to 
+zero, so the weight taken from some assets is exactly the weight given to others and the weights 
+still add up to one. The number $\tau_t$ is the size of the move which will be larger
+when the loss is larger. With this value the new portfolio would have had a return of exactly
+$\varepsilon$ on day $t$ (before the projection), so it is the smallest change that removes
+the loss.
+
+The book uses $\varepsilon=0.5$. Daily returns are close to one, so with this value the loss
+is positive almost every day, and it is zero only if the portfolio loses more than half of
+its value in a day. In practice PAMR is aggressive every day, and $\varepsilon$ works as
+a scale for the step: a smaller $\varepsilon$ means a bigger loss and bigger transfers.
+
+One of PAMR downsides is noise. If one price relative is extreme, the step can send most of
+the wealth to a single asset. As an example, take $b_t=(1,0)$, $x_t=(1,\,0.01)$,
+$\varepsilon=0.3$. The second asset loses 99\,\% in one day and PAMR gets $\tau_t=1.43$
+and $b_{t+1}=(0.29,\,0.71)$, a big bet that an asset that has lost almost everything will recover, 
+when it may not. To avoid this the authors propose two different variants that allow the constraint 
+to be broken by a slack variable $\xi\ge 0$. PAMR-1 penalizes the slack linearly and PAMR-2 quadratically,
+\[
+\text{PAMR-1: }\ \min_{b}\ \tfrac12\|b-b_t\|^2+C\xi,
+\qquad
+\text{PAMR-2: }\ \min_{b}\ \tfrac12\|b-b_t\|^2+C\xi^2,
+\]
+both subject to $\ell_\varepsilon(b;x_t)\le\xi$. The update is the same as in
+Equation~\eqref{eq:pamr} and only the step size changes:
+\[
+\tau_t^{(1)}=\min\Big\{C,\ \frac{\ell_\varepsilon(b_t;x_t)}{\|x_t-\bar x_t\mathbf{1}\|^2}\Big\},
+\qquad
+\tau_t^{(2)}=\frac{\ell_\varepsilon(b_t;x_t)}{\|x_t-\bar x_t\mathbf{1}\|^2+\frac{1}{2C}} .
+\]
+PAMR-1 cuts the step at $C$ and PAMR-2 makes it smaller by adding a constant to the
+denominator. In the example above, with $C=1$, PAMR-1 gets $\tau_t=1$ and
+$b_{t+1}\approx(0.5,0.5)$, and PAMR-2 gets $\tau_t=0.71$ and $b_{t+1}\approx(0.65,0.35)$. The parameter $C$ is the
+aggressiveness, since a large $C$ gives back the original PAMR.
+
+PAMR assumes that the reversion happens in one day. If an asset keeps going up and another
+keeps going down, PAMR keeps moving money to the one that falls.
+
+\section{Confidence weighted mean reversion}
+
+Confidence weighted mean reversion (CWMR) was proposed by \textcite{li13cwmr}. It keeps the
+idea of PAMR and adds one thing: a measure of how sure we are about each weight. It is
+based on confidence weighted learning \parencite{dredze08,crammer08}, which is also an idea from
+classification.
+
+\vspace*{2em} 
+
+To measure how sure we are, CWMR does not keep a single portfolio but a Gaussian
+distribution of portfolios, $b\sim\mathcal N(\mu,\Sigma)$. The vector $\mu$ is the average
+portfolio, and it is the one that is actually used to invest. The matrix $\Sigma$ is diagonal and
+has a variance $\sigma_i^2$ for each asset. A small variance means that we are sure about the weight
+$\mu_i$, and a large one that we are not. In PAMR every asset moves by the same amount.
+Here a weight we are sure about moves little and one we are not sure about moves a lot.
+
+
+If the portfolio is random, its return on day $t$ is random too, and it is also Gaussian,
+\[
+b\cdot x_t\sim\mathcal N\big(\mu\cdot x_t,\ x_t^\top\Sigma x_t\big).
+\]
+PAMR asks for a return of at most $\varepsilon$ on day $t$. CWMR asks for the same but
+only with a given probability: $\Pr[b\cdot x_t\le\varepsilon]\ge\theta$, for example $\theta=0.95$.
+Writing $\phi=\Phi^{-1}(\theta)$, where $\Phi$ is the distribution function of a standard
+Gaussian, this condition is equivalent to $\varepsilon-\mu\cdot x_t\ge\phi\sqrt{x_t^\top\Sigma x_t}$.
+To keep the problem convex the book uses the variance instead of the standard deviation (this is the
+variant called CWMR-Var), so the condition is
+\[
+\varepsilon-\mu\cdot x_t\ \ge\ \phi\;x_t^\top\Sigma x_t .
+\]
+As in PAMR, the new distribution is the closest one to the current distribution that
+satisfies the condition. The distance between two distributions is measured with the
+Kullback--Leibler divergence. If the current distribution already satisfies the condition,
+nothing changes. If not, the solution without the non-negativity constraint is
+\[
+\mu_{t+1}=\mu_t-\lambda_t\,\Sigma_t\,(x_t-\bar x_t\mathbf{1}),
+\qquad
+\Sigma_{t+1}^{-1}=\Sigma_t^{-1}+2\lambda_t\phi\,\mathrm{diag}(x_t^2),
+\]
+where $\bar x_t=\mathbf 1^\top\Sigma_t x_t/\mathbf 1^\top\Sigma_t\mathbf 1$ is an average of
+the entries of $x_t$ weighted by the variances, and $\lambda_t\ge 0$ sets the size of the
+update. It is the solution of a quadratic equation, and it is zero when the condition is
+already satisfied.
+\vspace*{0.5em}
+
+The formulas say two things. The first is about the mean. Entry by entry,
+$\mu_{t+1,i}=\mu_{t,i}-\lambda_t\sigma_i^2(x_{t,i}-\bar x_t)$. This is the PAMR step, but
+the move of each asset is multiplied by its variance: an asset with a large $\sigma_i^2$
+changes a lot and one with a small $\sigma_i^2$ hardly changes. The second is about the variances,
+which change as $\sigma_i^2\leftarrow\sigma_i^2/(1+2\lambda_t\phi\,x_{t,i}^2\sigma_i^2)$. They
+never increase, because after each update we know more. The larger the price relative of an asset, the more
+its variance decreases. So the assets that went up become more certain, and the ones that went down
+keep a larger variance and are the ones that move more in the next update. This is what separates 
+CWMR from PAMR. CWMR keeps track of how sure it is about each asset, and PAMR does not.
+
+\vspace*{0.5em}
+
+The algorithm starts with $\mu$ uniform and $\sigma_i^2=1/m^2$. After each update $\mu$ is
+projected onto the simplex, because the solution can have negative weights, and $\Sigma$ is
+rescaled so that its diagonal adds up to $1/m$, which avoids numerical problems with the
+variances \parencite{lihoi}. The book also describes a stochastic version that draws the portfolio
+from $\mathcal N(\mu,\Sigma)$ instead of using $\mu$. It performs worse because
+the drawn portfolio is different from $\mu$, which is the best estimate. That version has not
+been implemented.
+
+\vspace*{0.5em}
+
+The parameters are the ones used in the book, $\varepsilon=0.5$ and $\phi=1.64$. According to the 
+book $\phi$ has little effect while $\varepsilon$ has a big one. If $\varepsilon$ is too large the condition is
+always satisfied, nothing is updated and CWMR stays as the uniform CRP. If $\varepsilon$ is small, the
+condition is rarely satisfied and the distribution changes almost every day.
+
+\section{Online moving average reversion}
+
+PAMR and CWMR assume that the reversion happens in one day. Both predict that the next
+price relative is $1/x_t$, which is the same as saying that the next price goes back to
+$p_{t-1}$. This fails when the price falls two days in a row, and it is sensitive to noise in
+a single day. The book also reports that both did very badly on the DJIA dataset
+\parencite[Sec.~11.1]{lihoi}. Online moving average reversion (OLMAR) was proposed by
+\textcite{li12olmar,li15olmar} to solve this. It assumes that the price goes back to a
+moving average of the last days instead of the last price.
+
+\vspace*{1em}
+
+Let $p_t$ be the price vector. The simple moving average of window $w$ is the mean of the last $w$ prices,
+and the prediction of the next price relative is that average divided by the current price,
+\[
+\tilde x_{t+1}=\frac{1}{p_t}\odot\frac1w\sum_{k=0}^{w-1}p_{t-k}
+=\frac1w\Big(\mathbf 1+\frac{1}{x_t}+\frac{1}{x_t\odot x_{t-1}}+\dots+\frac{1}{x_t\odot\dots\odot x_{t-w+2}}\Big),
+\]
+where the products and divisions of vectors are element-wise. The second form says that we
+do not need the prices, since $p_{t-k}/p_t=1/(x_t\cdots x_{t-k+1})$, and we can compute
+the prediction from the price relatives. If the price of an asset is below its average the prediction
+is above one, which means that the algorithm expects a recovery. The exponential moving average uses
+all the past with weights that decay, $\mathrm{EMA}_t=\alpha p_t+(1-\alpha)\mathrm{EMA}_{t-1}$, and
+the prediction can be computed recursively,
+\[
+\tilde x_{t+1}=\alpha\mathbf 1+(1-\alpha)\,\frac{\tilde x_t}{x_t},\qquad \tilde x_1=\mathbf 1 .
+\]
+A value of $\alpha$ close to one gives almost no weight to the past, while a small $\alpha$
+keeps the influence of old prices for longer.
+
+\vspace*{1em}
+
+With the prediction, OLMAR uses the same passive aggressive scheme as PAMR but with the
+opposite condition: the portfolio should have a predicted return of at least $\varepsilon$,
+\[
+b_{t+1}=\arg\min_{b\in\Delta_m}\ \tfrac12\|b-b_t\|^2
+\quad\text{subject to}\quad b\cdot\tilde x_{t+1}\ge\varepsilon .
+\]
+The solution without the non-negativity constraint, followed by the projection, is
+\[
+b_{t+1}=\Pi_{\Delta_m}\big(b_t+\lambda_{t+1}(\tilde x_{t+1}-\bar{\tilde x}_{t+1}\mathbf 1)\big),
+\qquad
+\lambda_{t+1}=\max\Big\{0,\ \frac{\varepsilon-b_t\cdot\tilde x_{t+1}}{\|\tilde x_{t+1}-\bar{\tilde x}_{t+1}\mathbf 1\|^2}\Big\}.
+\]
+The weight moves towards the assets with the highest predicted relative, which are the ones
+whose price is furthest below its moving average. The step has the same shape as in PAMR,
+but with the prediction instead of the last day, and with the sign changed because here
+we ask for a high predicted return.
+
+The book uses $\varepsilon=10$ and $w=5$. The threshold is much higher than any predicted
+return, which is always close to one, so the condition is never satisfied and OLMAR updates
+every day. The step is very large and the projection leaves almost all the weight on the asset, or the few
+assets, with the highest prediction. OLMAR is then a concentrated strategy.
+
+\section{Comparison}
+
+The four algorithms bet on mean reversion, but they use different information, which is
+summarized in Table~\ref{tab:ftl}.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{llll}
+\toprule
+Algorithm & Information used & Parameters & Default \\
+\midrule
+Anticor & correlations between two windows & $w$ & 5 \\
+PAMR & last day & $\varepsilon$ ($C$ in PAMR-1, 2) & 0.5 ($C=1$) \\
+CWMR & last day, with a variance per weight & $\varepsilon$, $\phi$ & 0.5, 1.64 \\
+OLMAR & moving average of the prices & $\varepsilon$, $w$ or $\alpha$ & 10, 5 or 0.5 \\
+\bottomrule
+\end{tabular}
+\caption{Follow the loser algorithms, the information they use and their parameters.}
+\label{tab:ftl}
+\end{table}
+
+PAMR and CWMR look only at the last day, and CWMR adds a variance per weight. OLMAR looks at
+several days through the moving average, which is what makes it less sensitive to a single
+extreme day. Anticor is different from the other three because it does not predict the price. It
+uses the correlation between assets, and it is the only one that can tell that one asset
+follows another with a delay. PAMR, CWMR and OLMAR need only a few operations per asset each day, and the projection
+onto the simplex costs a sort. Anticor has to compute an $m\times m$ matrix of correlations every day.
+
+None of them has a regret bound, so the guarantee of the previous chapter is lost. In
+return they do not depend on the best constant portfolio, and they can beat it in markets
+with mean reversion, as in the example of the introduction. If the prices have a trend
+instead, they move money in the wrong direction. This is why the results on the
+two universes can be very different, and why the parameters are chosen each year and
+not fixed once.
+
+\section{Implementation}
+\label{sec:ftl-implementation}
+
+The classes follow the interface of Chapter~2 and, as in Chapter~3, they do not remember
+anything between calls: each call to \texttt{update} receives the whole history and goes through
+it from the first day. All of them use the uniform portfolio at the beginning. \texttt{PAMR} computes
+the step size in a separate method, and \texttt{PAMR1} and \texttt{PAMR2} are subclasses that only
+change that method. \texttt{CWMR} keeps $\mu$ and the diagonal of $\Sigma$ as vectors. It computes
+$\lambda_t$ as the larger root of the quadratic equation of the book, and sets it to zero if it is negative or
+if there is no real root. \texttt{OLMAR} rebuilds the prediction from the last $w-1$ price relatives
+and \texttt{OLMAR2} updates it recursively.
+
+The projection onto the simplex of PAMR, CWMR and OLMAR is the sorting algorithm of
+\textcite{duchi08}. It is written in closed form and does not need a solver, which is why
+these strategies are much faster than ONS even though they also go through the whole history
+at every call.
+
+Not all of them are used in the experiments. We run Anticor, PAMR, PAMR-2, CWMR and
+OLMAR-2. PAMR-1 and the moving average version of OLMAR are implemented but not run. In the
+experiments one parameter of each strategy is chosen every year from a grid, using only past data:
+$w$ for Anticor, $\varepsilon$ for PAMR, $C$ for PAMR-2, $\phi$ for CWMR and $\alpha$ for OLMAR-2.
+The rest stay at the defaults of Table~\ref{tab:ftl}.
