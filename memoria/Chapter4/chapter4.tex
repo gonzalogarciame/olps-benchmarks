@@ -3,7 +3,7 @@
 
 The second principle of the book is called follow the loser \parencite[Ch.~5]{lihoi}. 
 As the name suggests it goes in the opposite direction of the follow the winner principle.
-Instead of giving more weight tothe assets that have done well, now the algorithms move wealth
+Instead of giving more weight to the assets that have done well, now the algorithms move wealth
 from the assets that went up to the ones that went down. The assumption behind them is called
 mean reversion and means that an asset that did better than the others recently is expected to 
 do worse next, and one that did worse is expected to recover. It is the idea of the contrarian
@@ -22,7 +22,7 @@ $w$ days that follow each other. The older one goes from day $t-2w+1$ to $t-w$ a
 one from day $t-w+1$ to $t$. For each window we take the logarithm of the price relatives,
 and call $y_1$ and $y_2$ the two matrices of size $w\times m$. The logarithm is used so that 
 rises and falls are treated equally. A price that doubles ($x=2$) and then halves ($x=1/2$) 
-ends where it started, but $2$ and$1/2$ are not at the same distance from $1$. Their 
+ends where it started, but $2$ and $1/2$ are not at the same distance from $1$. Their 
 logarithms, $\log 2$ and $-\log 2$, are at the same distance from zero and cancel out.
 
 The algorithm measures how the old window relates to the recent one with the matrices
@@ -48,7 +48,7 @@ rise or fall will be corrected, and the transfer is larger.
 
 Let $\mu_2(i)$ be the mean of the recent window for asset $i$, that is, how much it has
 gone up lately. Anticor claims a transfer from asset $i$ to asset $j$ when
-$\mu_2(i)>\mu_2(j)$ and $M_{\mathrm{cor}}(i,j)>0$. This follows the idea that $i$ has done better
+$\mu_2(i)\ge\mu_2(j)$ and $M_{\mathrm{cor}}(i,j)>0$, with $i\neq j$. This follows the idea that $i$ has done better
 than $j$ recently, and $j$ tends to copy $i$, so $j$ should catch up and it is worth having
 more of it. The size of the claim is
 \[
@@ -70,10 +70,34 @@ b_{t+1,j}=b_{t,j}-\sum_{k}\mathrm{transfer}_{j\to k}+\sum_{i}\mathrm{transfer}_{
 The new weight of asset $j$ is what it had, minus what it sends to other assets, plus what
 it receives from them.
 
-Dividing by $\sum_{j'}\mathrm{claim}_{i\to j'}$ makes the shares of asset $i$ add up to one,
-so the transfers out of $i$ add up to exactly $b_{t,i}$. Therefore, an asset that has
-at least one claim does not keep any of its own weight: all of it is sent to other assets.
-Anticor can provoke big changes in the portfolio from one day to the next.
+The new portfolio is always in the simplex, that is, its weights are non negative and add
+up to one. The starting portfolio is uniform, so it is enough to show that if $b_t$ is in
+the simplex, $b_{t+1}$ is too.
+
+First, no weight is negative. A claim is only made when $M_{\mathrm{cor}}(i,j)>0$, and
+the other two terms of the sum are never negative, so every claim is positive. Then every
+transfer is non negative, because it is a fraction of $b_{t,i}\ge0$. Let $s_j$ be the total
+weight that asset $j$ sends. If $j$ has at least one claim,
+\[
+s_j=\sum_k\mathrm{transfer}_{j\to k}
+=b_{t,j}\,\frac{\sum_k\mathrm{claim}_{j\to k}}{\sum_{j'}\mathrm{claim}_{j\to j'}}
+=b_{t,j},
+\]
+and if it has none, $s_j=0$. In both cases $s_j\le b_{t,j}$, so no asset sends more than it
+has. Since what it receives is non negative, $b_{t+1,j}\ge b_{t,j}-s_j\ge0$.
+
+Second, the weights add up to one. Adding the update over all the assets,
+\[
+\sum_{j}b_{t+1,j}=\sum_j b_{t,j}
+-\sum_j\sum_k\mathrm{transfer}_{j\to k}
++\sum_j\sum_i\mathrm{transfer}_{i\to j}.
+\]
+The two double sums contain the same transfers, one for each pair of assets, only named
+with different indices. They cancel out and $\sum_j b_{t+1,j}=\sum_j b_{t,j}=1$.
+
+The proof also shows that an asset with at least one claim does not keep any of its own
+weight, since $s_j=b_{t,j}$: all of it is sent to other assets. This is why Anticor can
+make big changes in the portfolio from one day to the next.
 
 The only parameter is the window $w$. The first transfer needs $2w$ days of
 history, and before that the portfolio is the uniform one. The original paper
@@ -105,8 +129,36 @@ The new portfolio is the closest one to the current portfolio that has no loss,
 b_{t+1}=\arg\min_{b\in\Delta_m}\ \tfrac12\|b-b_t\|^2
 \quad\text{subject to}\quad \ell_\varepsilon(b;x_t)=0 .
 \]
-If $b_t$ already has no loss, there is no update. If not, the problem
-has a direct solution that may not belong to the simplex so it needs a further projection
+The function being minimized is the distance to the current portfolio, which is the
+passive part, and the constraint forces the loss to be zero, which is the aggressive part.
+If $b_t$ already has no loss, it satisfies the constraint at distance zero, so there is no
+update.
+
+If the loss is positive, we solve the problem without the condition $b_i\ge0$ and impose it
+at the end. The constraints left are $b\cdot x_t\le\varepsilon$ and
+$\mathbf{1}\cdot b=1$, and the Lagrangian is
+\[
+\mathcal{L}(b,\tau,\lambda)=\tfrac12\|b-b_t\|^2+\tau\,(b\cdot x_t-\varepsilon)
++\lambda\,(\mathbf{1}\cdot b-1),
+\]
+with a multiplier $\tau\ge0$ for the inequality and $\lambda$ for the equality. Setting the
+gradient with respect to $b$ to zero gives
+\[
+b=b_t-\tau\,x_t-\lambda\,\mathbf{1}.
+\]
+To find $\lambda$ we add up the $m$ components. Both $b$ and $b_t$ add up to one, so
+$0=-\tau\,m\,\bar x_t-\lambda\,m$ and therefore $\lambda=-\tau\,\bar x_t$, which leaves
+\[
+b=b_t-\tau\,(x_t-\bar x_t\mathbf{1}).
+\]
+It only remains to find $\tau$. The loss was positive at $b_t$, so we have to move until the
+constraint holds with equality, $b\cdot x_t=\varepsilon$. Since the entries of
+$x_t-\bar x_t\mathbf{1}$ add up to zero,
+$(x_t-\bar x_t\mathbf{1})\cdot x_t=\|x_t-\bar x_t\mathbf{1}\|^2$, and then
+\[
+\varepsilon=b_t\cdot x_t-\tau\,\|x_t-\bar x_t\mathbf{1}\|^2 .
+\]
+Solving for $\tau$ and projecting the result onto the simplex, the update is
 \begin{equation}
 b_{t+1}=\Pi_{\Delta_m}\big(b_t-\tau_t\,(x_t-\bar x_t\mathbf{1})\big),
 \qquad
@@ -119,10 +171,11 @@ says how much each asset did above or below the average of the market on day $t$
 positive for the assets that went up more than the rest. The minus sign takes weight from
 those and gives it to the ones that went down. The entries of $x_t-\bar x_t\mathbf{1}$ add up to 
 zero, so the weight taken from some assets is exactly the weight given to others and the weights 
-still add up to one. The number $\tau_t$ is the size of the move which will be larger
-when the loss is larger. With this value the new portfolio would have had a return of exactly
-$\varepsilon$ on day $t$ (before the projection), so it is the smallest change that removes
-the loss.
+still add up to one. The number $\tau_t$ is the size of the move, which is larger
+when the loss is larger. Before the projection, the new portfolio would have had a return of
+exactly $\varepsilon$ on day $t$, so it is the smallest change that removes the loss. The
+projection can change this return, so solving in two steps is not exactly the same as
+solving the problem with all the constraints at once.
 
 The book uses $\varepsilon=0.5$. Daily returns are close to one, so with this value the loss
 is positive almost every day, and it is zero only if the portfolio loses more than half of
@@ -147,6 +200,16 @@ Equation~\eqref{eq:pamr} and only the step size changes:
 \qquad
 \tau_t^{(2)}=\frac{\ell_\varepsilon(b_t;x_t)}{\|x_t-\bar x_t\mathbf{1}\|^2+\frac{1}{2C}} .
 \]
+Both come from the same Lagrangian with the slack added, where the constraint is now
+$b\cdot x_t-\varepsilon\le\xi$. The derivative with respect to $b$ does not change, so the
+form of the update is the same, and only the derivative with respect to $\xi$ is new. In
+PAMR-1 the constraint $\xi\ge0$ has its own multiplier $\nu\ge0$, and the derivative gives
+$C-\tau-\nu=0$, so $\tau$ can never be larger than $C$. In PAMR-2 the derivative gives
+$2C\xi-\tau=0$, so $\xi=\tau/(2C)$, and putting it in the constraint,
+\[
+b_t\cdot x_t-\tau\,\|x_t-\bar x_t\mathbf{1}\|^2-\varepsilon=\frac{\tau}{2C},
+\]
+from which $\tau_t^{(2)}$ follows.
 PAMR-1 cuts the step at $C$ and PAMR-2 makes it smaller by adding a constant to the
 denominator. In the example above, with $C=1$, PAMR-1 gets $\tau_t=1$ and
 $b_{t+1}\approx(0.5,0.5)$, and PAMR-2 gets $\tau_t=0.71$ and $b_{t+1}\approx(0.65,0.35)$. The parameter $C$ is the
@@ -165,8 +228,12 @@ classification.
 \vspace*{2em} 
 
 To measure how sure we are, CWMR does not keep a single portfolio but a Gaussian
-distribution of portfolios, $b\sim\mathcal N(\mu,\Sigma)$. The vector $\mu$ is the average
-portfolio, and it is the one that is actually used to invest. The matrix $\Sigma$ is diagonal and
+distribution of portfolios, $b\sim\mathcal N(\mu,\Sigma)$. The vector $\mu$ is the mean of the distribution and it is the portfolio that
+we actually invest in, $b_t=\mu_t$. We can only invest in one portfolio, and the mean is the
+natural choice: it is the most likely one under the Gaussian, and its return
+$\mu_t\cdot x_t$ is the expected return of the whole distribution. The matrix $\Sigma$ does
+not say how to invest, only how the portfolio changes from one day to the next.
+The matrix $\Sigma$ is diagonal and
 has a variance $\sigma_i^2$ for each asset. A small variance means that we are sure about the weight
 $\mu_i$, and a large one that we are not. In PAMR every asset moves by the same amount.
 Here a weight we are sure about moves little and one we are not sure about moves a lot.
@@ -185,20 +252,65 @@ variant called CWMR-Var), so the condition is
 \[
 \varepsilon-\mu\cdot x_t\ \ge\ \phi\;x_t^\top\Sigma x_t .
 \]
-As in PAMR, the new distribution is the closest one to the current distribution that
-satisfies the condition. The distance between two distributions is measured with the
-Kullback--Leibler divergence. If the current distribution already satisfies the condition,
-nothing changes. If not, the solution without the non-negativity constraint is
+As in PAMR, we want to satisfy the condition while changing as little as possible what we
+already knew. In PAMR what we knew was a vector, and the change was measured with the
+distance $\|b-b_t\|^2$. Now it is a whole distribution, and the change in the variances has
+to be measured too. The usual way to compare two distributions $p$ and $q$ is the
+Kullback--Leibler divergence,
+\[
+D_{\mathrm{KL}}(p\,\|\,q)=\mathbb E_{b\sim p}\Big[\log\frac{p(b)}{q(b)}\Big],
+\]
+which is never negative and is zero only when both are the same. With
+$p=\mathcal N(\mu,\Sigma)$ and $q=\mathcal N(\mu_t,\Sigma_t)$, taking the logarithm of the
+two Gaussian densities and then the expectation gives
+\[
+D_{\mathrm{KL}}=\frac12\Big[\log\frac{\det\Sigma_t}{\det\Sigma}
++\mathrm{tr}\big(\Sigma_t^{-1}\Sigma\big)
++(\mu-\mu_t)^\top\Sigma_t^{-1}(\mu-\mu_t)-m\Big].
+\]
+The last quadratic term is the distance between the two means, where moving a weight with a
+small variance costs more. If $\Sigma=\Sigma_t=I_m$ only $\tfrac12\|\mu-\mu_t\|^2$ is left,
+which is the objective of PAMR. The other terms penalize changing the variances. So the
+problem is
+\[
+(\mu_{t+1},\Sigma_{t+1})=\arg\min_{\mu,\Sigma}\ D_{\mathrm{KL}}
+\quad\text{subject to}\quad
+\varepsilon-\mu\cdot x_t\ge\phi\,x_t^\top\Sigma x_t,\quad \mathbf 1\cdot\mu=1 .
+\]
+
+If the current distribution already satisfies the condition, the divergence can be zero and
+nothing changes. If not, we solve it without the condition $\mu_i\ge0$, as in PAMR, with
+the Lagrangian
+\[
+\mathcal L=D_{\mathrm{KL}}+\lambda\,\big(\phi\,x_t^\top\Sigma x_t+\mu\cdot x_t-\varepsilon\big)
++\eta\,(\mathbf 1\cdot\mu-1),\qquad\lambda\ge0 .
+\]
+The derivative with respect to $\mu$ is
+$\Sigma_t^{-1}(\mu-\mu_t)+\lambda x_t+\eta\mathbf 1=0$, so
+$\mu=\mu_t-\Sigma_t(\lambda x_t+\eta\mathbf 1)$. Both means add up to one, which fixes
+$\eta=-\lambda\bar x_t$ with
+\[
+\bar x_t=\frac{\mathbf 1^\top\Sigma_t x_t}{\mathbf 1^\top\Sigma_t\mathbf 1},
+\]
+an average of the entries of $x_t$ weighted by the variances. The derivative with respect to
+$\Sigma$ is $\tfrac12(\Sigma_t^{-1}-\Sigma^{-1})+\lambda\phi\,x_tx_t^\top=0$. Since $\Sigma$
+is kept diagonal, we only keep the diagonal of $x_tx_t^\top$. The solution is then
 \[
 \mu_{t+1}=\mu_t-\lambda_t\,\Sigma_t\,(x_t-\bar x_t\mathbf{1}),
 \qquad
-\Sigma_{t+1}^{-1}=\Sigma_t^{-1}+2\lambda_t\phi\,\mathrm{diag}(x_t^2),
+\Sigma_{t+1}^{-1}=\Sigma_t^{-1}+2\lambda_t\phi\,\mathrm{diag}(x_t^2).
 \]
-where $\bar x_t=\mathbf 1^\top\Sigma_t x_t/\mathbf 1^\top\Sigma_t\mathbf 1$ is an average of
-the entries of $x_t$ weighted by the variances, and $\lambda_t\ge 0$ sets the size of the
-update. It is the solution of a quadratic equation, and it is zero when the condition is
-already satisfied.
-\vspace*{0.5em}
+
+The size of the update $\lambda_t$ is found by making the condition an equality. Call
+$M=\mu_t\cdot x_t$, $V=x_t^\top\Sigma_t x_t$ and $W=\mathbf 1^\top\Sigma_t x_t$. The new
+mean has return $M-\lambda(V-\bar x_tW)$. For the new variance the method uses the value
+obtained before keeping only the diagonal, which by the Sherman--Morrison formula is
+$V/(1+2\lambda\phi V)$. Then
+\[
+\big(\varepsilon-M+\lambda(V-\bar x_tW)\big)\big(1+2\lambda\phi V\big)=\phi V,
+\]
+a quadratic equation in $\lambda$, and $\lambda_t$ is its largest root, or zero if that root
+is negative or does not exist.
 
 The formulas say two things. The first is about the mean. Entry by entry,
 $\mu_{t+1,i}=\mu_{t,i}-\lambda_t\sigma_i^2(x_{t,i}-\bar x_t)$. This is the PAMR step, but

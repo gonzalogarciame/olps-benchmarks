@@ -103,29 +103,66 @@ $\sqrt{(\log m)/n}$, the regret of EG is $O(\sqrt{n\log m})$
 \section{Online Newton step}
 
 Online Newton step (ONS) was proposed by \textcite{agarwal06}, who adapted to portfolio
-selection the Newton method for online convex optimization \parencite{hazan07}. The
-Newton method is used to find the minimum of a function. It uses the first derivative to
-know in which direction to go and the second derivative to know how big the step should
-be. ONS does the same with the logarithm of the wealth. For each day we define
+selection the Newton method for online convex optimization \parencite{hazan07}.
+
+The function we work with is the logarithm of what the wealth is multiplied by on day
+$\tau$,
 \[
-g_\tau=\frac{x_\tau}{b_\tau\cdot x_\tau},\qquad
-A_t=I_m+\sum_{\tau=1}^{t}g_\tau g_\tau^\top,\qquad
+f_\tau(b)=\log(b\cdot x_\tau),
+\]
+and we want it to be as large as possible. Its variables are the weights $b$, while the
+price relatives $x_\tau$ are fixed numbers once the day is over. The gradient of $f_\tau$
+is the vector with its partial derivatives with respect to each weight,
+\[
+\frac{\partial f_\tau}{\partial b_i}(b)=\frac{x_{\tau,i}}{b\cdot x_\tau},
+\qquad\text{so}\qquad
+\nabla f_\tau(b)=\frac{x_\tau}{b\cdot x_\tau}.
+\]
+The gradient points in the direction in which the function grows fastest. The gradient
+method uses only this: it moves a small step from the current point in that direction,
+$b+\eta\,\nabla f_\tau(b)$, and repeats. The difficulty is choosing the size of the step
+$\eta$, which is the same for every direction. The Newton method also uses the second
+derivatives, collected in the Hessian matrix,
+\[
+\nabla^2 f_\tau(b)=-\frac{x_\tau x_\tau^\top}{(b\cdot x_\tau)^2},
+\]
+which measure how fast the gradient changes, that is, the curvature of the function.
+Instead of moving a fixed amount, it replaces the function by a parabola with the same
+first and second derivatives and jumps to its maximum, $b-(\nabla^2 f)^{-1}\nabla f$. The
+steps are short in the directions where the function curves a lot and long where it is
+almost flat.
+
+ONS applies this idea to all the days seen so far. Let $g_\tau=\nabla f_\tau(b_\tau)$ be
+the gradient at the portfolio we held on day $\tau$, so that the Hessian at that point is
+$-g_\tau g_\tau^\top$. We approximate each $f_\tau$ around $b_\tau$ by the parabola
+\[
+\hat f_\tau(b)=f_\tau(b_\tau)+g_\tau\cdot(b-b_\tau)
+-\frac\beta2\big(g_\tau\cdot(b-b_\tau)\big)^2,
+\]
+where $\beta>0$ says how much curvature we keep. We then look for the portfolio that
+maximizes $\sum_{\tau\le t}\hat f_\tau(b)-\frac\beta2\|b\|^2$, where the last term is a
+penalty that keeps the weights from becoming too large. Since $g_\tau\cdot b_\tau=1$, this
+is, up to a constant,
+\[
+(1+\beta)\sum_{\tau=1}^{t}g_\tau\cdot b-\frac\beta2\,b^\top A_t\,b,
+\qquad
+A_t=I_m+\sum_{\tau=1}^{t}g_\tau g_\tau^\top .
+\]
+Setting its gradient to zero gives $b=A_t^{-1}c_t$, with
+\[
 c_t=\Big(1+\frac1\beta\Big)\sum_{\tau=1}^{t}g_\tau .
 \]
-The vector $g_\tau$ is the derivative of $\log(b\cdot x_\tau)$ with respect to $b$, at the
-portfolio held that day. It points towards the portfolios that would have grown more. The 
-matrix $g_\tau g_\tau^\top$ describes the curvature of $\log(b\cdot x_\tau)$, that is, its 
-second derivative. So $c_t$ adds up all the derivatives seen so far, which gives the direction, 
-and $A_t$ adds up all the second derivatives, which gives the curvature that sets the size of the
-step. ONS starts from the uniform portfolio and then
+So $c_t$ collects the first derivatives, which give the direction, and $A_t$ collects the
+second derivatives, which set the size of the step.
+
+ONS starts from the uniform portfolio and then
 \[
 b_{t+1}=\Pi^{A_t}_{\Delta_m}\big(\delta\,A_t^{-1}c_t\big),
 \qquad
-\Pi^{A}_{\Delta_m}(y)=\arg\min_{b\in\Delta_m}(b-y)^\top A\,(b-y).
+\Pi^{A}_{\Delta_m}(y)=\arg\min_{b\in\Delta_m}(b-y)^\top A\,(b-y),
 \]
-The vector $\delta A_t^{-1}c_t$ is the Newton step: the accumulated derivative divided by
-the accumulated second derivative. This is is so the directions where the logarithm has
-curved a lot get small steps. The result may not be a valid portfolio (it could have
+where $\delta$ is a factor that scales the solution before projecting it. 
+The result may not be a valid portfolio (it could have
 negative numbers or not add up to one), so the last operation $\Pi$ projects it, which
 essentially means that it finds the valid portfolio that is closest to the solution. 
 The distance is measured with $A_t$ so that differences in the directions where the logarithm 
